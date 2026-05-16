@@ -8,10 +8,10 @@ export const Footer = () => {
           <div className="grid lg:grid-cols-4 gap-10">
             <div className="lg:col-span-1">
               <a href="#home" className="flex items-center gap-2 font-display font-bold text-xl mb-4">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-primary shadow-glow">
-                  <Activity className="h-5 w-5 text-primary-foreground" strokeWidth={2.5} />
+                <span className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white shadow-soft overflow-hidden">
+                  <img src="/logo.png" alt="smart-clinic logo" className="h-full w-full object-cover" />
                 </span>
-                Nexa<span className="text-gradient">Health</span>
+                Smart<span className="text-gradient">-Clinic</span>
               </a>
               <p className="text-sm text-muted-foreground leading-relaxed mb-5">
                 The future of healthcare — intelligent, instant, and deeply human.
@@ -70,7 +70,7 @@ export const Footer = () => {
           </div>
 
           <div className="mt-10 pt-6 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
-            <p>© {new Date().getFullYear()} NexaHealth. All rights reserved.</p>
+            <p>© {new Date().getFullYear()} smart-clinic. All rights reserved.</p>
             <div className="flex gap-5">
               <a href="#" className="hover:text-primary transition-smooth">Privacy</a>
               <a href="#" className="hover:text-primary transition-smooth">Terms</a>

@@ -16,7 +16,7 @@ const Index = () => {
       <Loader />
       <Navbar />
       <main>
-        <h1 className="sr-only">NexaHealth — Smart Healthcare Powered by AI</h1>
+        <h1 className="sr-only">smart-clinic — Smart Healthcare Powered by AI</h1>
         <Hero />
         <AISection />
         <Services />

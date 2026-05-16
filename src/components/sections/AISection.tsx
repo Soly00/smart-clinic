@@ -102,7 +102,7 @@ export const AISection = () => {
                     <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 bg-emerald-400 rounded-full ring-2 ring-card animate-glow-pulse" />
                   </div>
                   <div>
-                    <p className="font-semibold text-sm">Nexa AI</p>
+                    <p className="font-semibold text-sm">smart-clinic</p>
                     <p className="text-xs text-muted-foreground">Online · Responds instantly</p>
                   </div>
                 </div>

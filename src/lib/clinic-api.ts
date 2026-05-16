@@ -8,14 +8,28 @@ export type ChatMsg = { role: "user" | "assistant"; content: string };
 export type Intent = "emergency" | "booking" | "symptoms" | "general";
 
 const INTENT_RE = /\[\[INTENT:(emergency|booking|symptoms|general)\]\]/i;
+const BOOKING_DATA_RE = /\[\[BOOKING_DATA:\s*(\{.*?\})\s*\]\]/is;
 
-export function extractIntent(text: string): { clean: string; intent: Intent | null } {
-  const m = text.match(INTENT_RE);
-  if (!m) return { clean: text, intent: null };
-  return {
-    clean: text.replace(INTENT_RE, "").trim(),
-    intent: m[1].toLowerCase() as Intent,
-  };
+export function extractIntent(text: string): { clean: string; intent: Intent | null; bookingData: Record<string, any> | null } {
+  let clean = text;
+  let intent: Intent | null = null;
+  let bookingData: Record<string, any> | null = null;
+
+  const bMatch = text.match(BOOKING_DATA_RE);
+  if (bMatch) {
+    clean = clean.replace(BOOKING_DATA_RE, "").trim();
+    try {
+      bookingData = JSON.parse(bMatch[1]);
+    } catch { /* ignore */ }
+  }
+
+  const m = clean.match(INTENT_RE);
+  if (m) {
+    clean = clean.replace(INTENT_RE, "").trim();
+    intent = m[1].toLowerCase() as Intent;
+  }
+
+  return { clean, intent, bookingData };
 }
 
 export async function streamChat({
@@ -119,4 +133,20 @@ export async function postEmergency(payload: Record<string, unknown>) {
     body: JSON.stringify(payload),
   });
   return r.json().catch(() => ({}));
+}
+
+export async function getQueueCount(): Promise<number> {
+  try {
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/queue`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${ANON}`,
+      },
+    });
+    const data = await r.json();
+    return data.count || 0;
+  } catch (e) {
+    console.error("Failed to get queue count", e);
+    return 0;
+  }
 }

@@ -35,11 +35,11 @@ export const Navbar = () => {
           }`}
         >
           <a href="#home" className="flex items-center gap-2 font-display font-bold text-lg">
-            <span className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-primary shadow-glow">
-              <Activity className="h-5 w-5 text-primary-foreground" strokeWidth={2.5} />
-              <span className="absolute inset-0 rounded-xl bg-accent/40 blur-xl animate-glow-pulse -z-10" />
+            <span className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white shadow-soft overflow-hidden">
+              <img src="/logo.png" alt="smart-clinic logo" className="h-full w-full object-cover" />
+              <span className="absolute inset-0 rounded-xl bg-accent/20 blur-xl animate-glow-pulse -z-10" />
             </span>
-            Nexa<span className="text-gradient">Health</span>
+            Smart<span className="text-gradient">-Clinic</span>
           </a>
 
           <ul className="hidden lg:flex items-center gap-8">

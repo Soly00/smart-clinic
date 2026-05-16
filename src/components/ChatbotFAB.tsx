@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AlertTriangle, Bot, MessageCircle, Send, Sparkles, X } from "lucide-react";
-import { extractIntent, postEmergency, streamChat, type ChatMsg, type Intent } from "@/lib/clinic-api";
+import { extractIntent, postEmergency, postBooking, getQueueCount, streamChat, type ChatMsg, type Intent } from "@/lib/clinic-api";
 import { toast } from "sonner";
 
 const QUICK_REPLIES = [
@@ -17,11 +17,12 @@ type UIMsg = { role: "user" | "assistant"; content: string; intent?: Intent | nu
 export const ChatbotFAB = () => {
   const [open, setOpen] = useState(false);
   const [showTip, setShowTip] = useState(false);
+  const [queueCount, setQueueCount] = useState<number | null>(null);
   const [messages, setMessages] = useState<UIMsg[]>([
     {
       role: "assistant",
       content:
-        "أهلاً بيك في Nexa AI 🤍 اقدر اساعدك ازاي؟ تحب تحجز، تسأل عن أعراض، أو حاجة تانية؟",
+        "أهلاً بيك في smart-clinic 🤍 اقدر اساعدك ازاي؟ تحب تحجز، تسأل عن أعراض، أو حاجة تانية؟",
     },
   ]);
   const [input, setInput] = useState("");
@@ -29,6 +30,13 @@ export const ChatbotFAB = () => {
   const [emergency, setEmergency] = useState(false);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  // Fetch queue count when opened
+  useEffect(() => {
+    if (open && queueCount === null) {
+      getQueueCount().then(setQueueCount);
+    }
+  }, [open, queueCount]);
 
   // Greeting tooltip
   useEffect(() => {
@@ -55,7 +63,15 @@ export const ChatbotFAB = () => {
   const sendMessage = async (text: string) => {
     if (!text.trim() || typing) return;
     const userMsg: UIMsg = { role: "user", content: text };
+    
+    // Inject system context invisibly into the last message sent to the AI
+    // We add strict booking instructions here because we cannot update the cloud edge function prompt
     const history: ChatMsg[] = [...messages, userMsg].map(({ role, content }) => ({ role, content }));
+    const queueContext = queueCount !== null ? `Today's queue count (patients waiting) is ${queueCount}. Use this if asked.` : '';
+    const bookingInstruction = `If the user wants to book, you MUST collect: Name, Phone Number, Specialty/Service, Preferred Date, and Preferred Time. Ask for missing details one by one naturally. ONCE you have ALL 5 details, and you are confirming the booking, you MUST append this exact tag on a new line at the very end of your message: [[BOOKING_DATA: {"name": "...", "phone": "...", "service": "...", "date": "YYYY-MM-DD", "time": "HH:MM"}]]`;
+    
+    history[history.length - 1].content = `[System Context: ${queueContext} ${bookingInstruction}]\n${text}`;
+
     setMessages((m) => [...m, userMsg, { role: "assistant", content: "" }]);
     setInput("");
     setTyping(true);
@@ -78,13 +94,36 @@ export const ChatbotFAB = () => {
         });
       },
       onDone: (full) => {
-        const { clean, intent } = extractIntent(full);
+        const { clean, intent, bookingData } = extractIntent(full);
         setMessages((m) => {
           const next = [...m];
           next[next.length - 1] = { role: "assistant", content: clean, intent };
           return next;
         });
         setTyping(false);
+
+        if (bookingData) {
+          // Send to database
+          postBooking({ ...bookingData, source: "chatbot" }).catch(console.error);
+          
+          // Send WhatsApp notification
+          try {
+            const waApiUrl = import.meta.env.VITE_WHATSAPP_API_URL || 'http://localhost:3000';
+            fetch(`${waApiUrl}/notify-clinic`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-api-key': 'sultan123'
+              },
+              body: JSON.stringify({
+                message: `🚨 حجز جديد من الشات بوت!\nالاسم: ${bookingData.name}\nالرقم: ${bookingData.phone}\nالتخصص: ${bookingData.service}\nالتاريخ: ${bookingData.date}\nالوقت: ${bookingData.time}`
+              })
+            }).catch(e => console.error("WA fetch error:", e));
+          } catch (waErr) {
+            console.error("WhatsApp notification failed:", waErr);
+          }
+        }
+
         if (intent === "emergency") {
           setEmergency(true);
           // Fire-and-forget emergency log to n8n
@@ -146,7 +185,7 @@ export const ChatbotFAB = () => {
                   {emergency ? <AlertTriangle className="h-5 w-5" /> : <Bot className="h-5 w-5" />}
                 </motion.div>
                 <div>
-                  <p className="font-semibold text-sm">{emergency ? "Emergency Mode 🚨" : "Nexa AI"}</p>
+                  <p className="font-semibold text-sm">{emergency ? "Emergency Mode 🚨" : "smart-clinic"}</p>
                   <p className="text-xs text-white/90 flex items-center gap-1.5">
                     <span className="relative flex h-2 w-2">
                       <span className="absolute inset-0 rounded-full bg-emerald-300 animate-ping opacity-75" />
@@ -281,7 +320,7 @@ export const ChatbotFAB = () => {
             className="fixed bottom-10 right-24 z-50 glass rounded-2xl rounded-br-sm px-4 py-2.5 shadow-glow text-sm font-medium flex items-center gap-2 hover:scale-105 transition-bounce max-w-[220px] text-left"
           >
             <MessageCircle className="h-4 w-4 text-accent shrink-0" />
-            <span>Need help? Chat with Nexa AI ✨</span>
+            <span>Need help? Chat with smart-clinic ✨</span>
           </motion.button>
         )}
       </AnimatePresence>

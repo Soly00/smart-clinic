@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -38,14 +39,40 @@ serve(async (req) => {
       );
     }
 
-    const webhookUrl = Deno.env.get("N8N_BOOKING_WEBHOOK_URL");
-    const whatsappUrl = Deno.env.get("N8N_WHATSAPP_WEBHOOK_URL");
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
+    const supabaseKey = Deno.env.get('SUPABASE_ANON_KEY') || '';
+    const supabase = createClient(supabaseUrl, supabaseKey);
 
     const enriched = {
       ...body,
-      receivedAt: new Date().toISOString(),
       source: body.source ?? "web",
     };
+
+    // 1. Save to Supabase Database
+    const { error: dbError } = await supabase
+      .from('bookings')
+      .insert([
+        {
+          name: enriched.name,
+          phone: enriched.phone,
+          email: enriched.email,
+          service: enriched.service,
+          booking_date: enriched.date,
+          booking_time: enriched.time,
+          symptoms: enriched.symptoms,
+          source: enriched.source,
+          language: enriched.language,
+        }
+      ]);
+
+    if (dbError) {
+      console.error("Supabase insert error:", dbError);
+      // We continue to webhooks even if DB insert fails so the clinic still gets notified
+    }
+
+    // 2. n8n Webhook logic
+    const webhookUrl = Deno.env.get("N8N_BOOKING_WEBHOOK_URL");
+    const whatsappUrl = Deno.env.get("N8N_WHATSAPP_WEBHOOK_URL");
 
     let webhookOk = false;
     let webhookStatus: number | null = null;
@@ -54,7 +81,7 @@ serve(async (req) => {
         const r = await fetch(webhookUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(enriched),
+          body: JSON.stringify({ ...enriched, receivedAt: new Date().toISOString() }),
         });
         webhookStatus = r.status;
         webhookOk = r.ok;
