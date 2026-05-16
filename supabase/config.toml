@@ -1,0 +1,10 @@
+project_id = "ejrvspduoycyuvjcbrwe"
+
+[functions.chat]
+verify_jwt = false
+
+[functions.book]
+verify_jwt = false
+
+[functions.emergency]
+verify_jwt = false
